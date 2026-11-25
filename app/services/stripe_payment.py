@@ -10,6 +10,9 @@ from app.core.config import settings
 from app.models.payment import Payment
 from app.models.user import User
 
+CHECKOUT_PRICE_CENTS = 4900
+CHECKOUT_CURRENCY = "usd"
+
 
 def _stripe_get(obj, key: str, default=None):
     """Read a field from a StripeObject or plain dict (stripe-python v15+)."""
@@ -43,6 +46,25 @@ class StripePaymentService:
     def _frontend_url(self) -> str:
         return settings.effective_app_public_url.rstrip("/")
 
+    def _checkout_line_item(self) -> dict:
+        """Use STRIPE_PRICE_ID when it matches $49 USD, otherwise enforce $49 USD on its product."""
+        price = stripe.Price.retrieve(settings.STRIPE_PRICE_ID)
+        unit_amount = _stripe_get(price, "unit_amount")
+        currency = (_stripe_get(price, "currency") or "").lower()
+        if unit_amount == CHECKOUT_PRICE_CENTS and currency == CHECKOUT_CURRENCY:
+            return {"price": settings.STRIPE_PRICE_ID, "quantity": 1}
+
+        product = _stripe_get(price, "product")
+        price_data: dict = {
+            "currency": CHECKOUT_CURRENCY,
+            "unit_amount": CHECKOUT_PRICE_CENTS,
+        }
+        if isinstance(product, str) and product:
+            price_data["product"] = product
+        else:
+            price_data["product_data"] = {"name": "Career Intelligence Report"}
+        return {"price_data": price_data, "quantity": 1}
+
     async def create_checkout_session(self, user: User) -> dict:
         if user.has_paid:
             raise HTTPException(
@@ -52,7 +74,6 @@ class StripePaymentService:
 
         params: dict = {
             "mode": "payment",
-            "line_items": [{"price": settings.STRIPE_PRICE_ID, "quantity": 1}],
             # Lets users enter Stripe promotion codes (e.g. LUNCH100) for 100% off
             "allow_promotion_codes": True,
             "success_url": (
@@ -71,6 +92,7 @@ class StripePaymentService:
             params["customer_creation"] = "always"
 
         try:
+            params["line_items"] = [self._checkout_line_item()]
             session = stripe.checkout.Session.create(**params)
         except stripe.StripeError as exc:
             raise HTTPException(
