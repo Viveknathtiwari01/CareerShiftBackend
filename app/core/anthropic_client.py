@@ -167,8 +167,21 @@ def _translate_openai_error(exc: Exception) -> Exception:
 
     if isinstance(exc, openai.RateLimitError):
         dummy_resp = httpx.Response(429, request=dummy_req)
+        lowered = str(exc).lower()
+        is_quota = (
+            getattr(exc, "code", None) == "insufficient_quota"
+            or "insufficient_quota" in lowered
+            or "quota" in lowered
+            or "billing" in lowered
+            or "credit balance" in lowered
+        )
+        prefix = (
+            "OpenAI credit balance / quota exceeded"
+            if is_quota
+            else "OpenAI rate limit exceeded"
+        )
         err = anthropic.APIStatusError(
-            f"OpenAI rate limit / credit balance error: {exc}",
+            f"{prefix}: {exc}",
             response=dummy_resp,
             body={"message": str(exc)},
         )
@@ -285,17 +298,15 @@ def _openai_response_to_ai_response(resp: Any) -> _AIResponse:
     )
 
 
-def _normalize_timeout(timeout: Any) -> float | httpx.Timeout | None:
+def _normalize_timeout(timeout: Any) -> float | None:
+    """Return a plain numeric timeout accepted by both httpx and httpx2."""
     if timeout is None:
         return None
     if isinstance(timeout, (int, float)):
         return float(timeout)
-    if isinstance(timeout, Timeout):
-        read_timeout = getattr(timeout, "read", 300.0) or 300.0
-        connect_timeout = getattr(timeout, "connect", 30.0) or 30.0
-        return httpx.Timeout(read_timeout, connect=connect_timeout)
-    if isinstance(timeout, httpx.Timeout):
-        return timeout
+    read_timeout = getattr(timeout, "read", None)
+    if isinstance(read_timeout, (int, float)):
+        return float(read_timeout)
     return 300.0
 
 
