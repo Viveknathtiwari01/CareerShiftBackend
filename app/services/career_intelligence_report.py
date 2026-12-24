@@ -32,6 +32,9 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 
+MAX_REPORT_GENERATIONS = 3
+
+
 def _next_report_version(existing: CareerIntelligenceReport | None) -> str:
     if not existing:
         return REPORT_VERSION
@@ -248,6 +251,12 @@ class CareerIntelligenceReportService:
         existing = await self._repo.get_by_assessment_id(db, assessment_id=assessment_id)
         if existing and not regenerate:
             return _row_to_response(existing)
+
+        if existing and regenerate and revision_number(existing.report_version) >= MAX_REPORT_GENERATIONS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"You have reached the maximum limit of {MAX_REPORT_GENERATIONS} report generations for this assessment.",
+            )
 
         generator_input = await self._load_generator_input(db, user_id, assessment_id)
         response = generate_career_intelligence_report(generator_input)

@@ -112,12 +112,12 @@ def test_generate_report_competency_growth_labels():
 
 
 def test_effective_task_hours_maps_review_buckets():
-    assert effective_task_hours({"time_allocation": 0.25, "hours_per_week": 9}) == 1.0
-    assert effective_task_hours({"time_allocation": 0.5, "hours_per_week": 9}) == 2.0
-    assert effective_task_hours({"time_allocation": 1.0, "hours_per_week": 9}) == 4.0
-    assert effective_task_hours({"time_allocation": 2.0, "hours_per_week": 9}) == 4.0
-    assert effective_task_hours({"time_allocation": 4.0, "hours_per_week": 9}) == 8.0
-    assert effective_task_hours({"time_allocation": 8.0, "hours_per_week": 9}) == 10.0
+    assert effective_task_hours({"time_allocation": 0.25, "hours_per_week": 9}) == 0.25
+    assert effective_task_hours({"time_allocation": 0.5, "hours_per_week": 9}) == 0.5
+    assert effective_task_hours({"time_allocation": 1.0, "hours_per_week": 9}) == 1.0
+    assert effective_task_hours({"time_allocation": 2.0, "hours_per_week": 9}) == 2.0
+    assert effective_task_hours({"time_allocation": 4.0, "hours_per_week": 9}) == 4.0
+    assert effective_task_hours({"time_allocation": 8.0, "hours_per_week": 9}) == 8.0
     assert effective_task_hours({"hours_per_week": 9}) == 9.0
 
 
@@ -153,7 +153,7 @@ def test_daily_work_prefers_mapped_review_hours_and_literal_ai_usage():
     report = generate_career_intelligence_report(data)
     task = report.daily_work.tasks[0]
 
-    assert task.hours_per_week == 2.0
-    assert report.daily_work.total_hours == 2.0
+    assert task.hours_per_week == 0.5
+    assert report.daily_work.total_hours == 0.5
     assert task.ai_usage == "Sometimes"
     assert task.confidence == "5/10"

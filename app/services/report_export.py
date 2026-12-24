@@ -326,7 +326,7 @@ def build_pdf_export_context(
         "build_pct": build_pct,
         "blend_pct": blend_pct,
         "bot_pct": bot_pct,
-        "site_url": "www.careershift3b.com",
+        "site_url": "https://careershift3b.com/",
     }
 
 
@@ -489,7 +489,7 @@ def render_report_pdf(
         report_version=str(context["report_version"]),
         experience_years=str(overview.get("experience_years") or "—"),
         overall_score=int(overview.get("overall_score") or 0),
-        site_url=context.get("site_url") or "www.careershift3b.com",
+        site_url=context.get("site_url") or "https://careershift3b.com/",
     )
     html = render_report_html(
         report,

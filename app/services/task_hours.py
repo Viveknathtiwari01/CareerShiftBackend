@@ -6,14 +6,14 @@ from typing import Any
 
 from app.core.constants import CATEGORY_BUILD, CATEGORY_BLEND, CATEGORY_BOT
 
-# Review UI buckets (assessment_tasks.time_allocation) → weekly hours.
+# Review UI buckets (assessment_tasks.time_allocation) → weekly hours (1:1 with user selection).
 REVIEW_TIME_TO_WEEKLY_HOURS: dict[float, float] = {
-    0.25: 1.0,
-    0.5: 2.0,
-    1.0: 4.0,
-    2.0: 4.0,
-    4.0: 8.0,
-    8.0: 10.0,
+    0.25: 0.25,
+    0.5: 0.5,
+    1.0: 1.0,
+    2.0: 2.0,
+    4.0: 4.0,
+    8.0: 8.0,
 }
 
 HOURS_PER_YEAR = 52
@@ -78,7 +78,7 @@ def compute_hours_summary(
         annual = annual_hours_from_weekly(weekly)
         key = _normalize_category_key(category)
         bucket = buckets[key]
-        bucket["weekly_hours"] = round(float(bucket["weekly_hours"]) + weekly, 1)
+        bucket["weekly_hours"] = round(float(bucket["weekly_hours"]) + weekly, 2)
         bucket["annual_hours"] = round(float(bucket["annual_hours"]) + annual, 1)
         bucket["task_count"] = int(bucket["task_count"]) + 1
         total_weekly += weekly
@@ -89,7 +89,7 @@ def compute_hours_summary(
         "BLEND": buckets[CATEGORY_BLEND],
         "BOT": buckets[CATEGORY_BOT],
         "total": {
-            "weekly_hours": round(total_weekly, 1),
+            "weekly_hours": round(total_weekly, 2),
             "annual_hours": total_annual,
             "task_count": sum(int(b["task_count"]) for b in buckets.values()),
         },

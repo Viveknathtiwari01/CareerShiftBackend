@@ -412,13 +412,32 @@ class AssessmentTaskAnalysisService:
             assessment=assessment,
         )
 
+    @staticmethod
+    def _rows_have_ai_tools(rows: list[AssessmentTaskAnalysis]) -> bool:
+        """Return True when every work component already has AI tool recommendations."""
+        has_any_component = False
+        for row in rows:
+            comps = [c for c in (row.components or []) if isinstance(c, dict)]
+            if not comps:
+                continue
+            has_any_component = True
+            if any(not (c.get("tools") or []) for c in comps):
+                return False
+        if has_any_component:
+            return True
+        return any(bool(row.recommended_tools) for row in rows)
+
     async def generate_ai_tools(
         self,
         db: AsyncSession,
         user_id: UUID,
         assessment_id: UUID,
     ) -> TaskAnalysisRunResponse:
-        """Attach industry tool recommendations to existing 3B work components."""
+        """Attach industry tool recommendations to existing 3B work components.
+
+        Locked once generated unless assessment inputs change and 3B analysis is re-run,
+        preventing redundant LLM calls and overwriting existing recommendations.
+        """
         assessment = await self._get_owned_assessment(db, user_id, assessment_id)
         rows = await self._repo.list_for_assessment(db, assessment_id=assessment_id)
         if not rows:
@@ -427,9 +446,33 @@ class AssessmentTaskAnalysisService:
                 detail="Complete 3B analysis before generating AI tools.",
             )
 
-        profile = await profile_repo.get_by_user_id(db, user_id)
         mapping = await competency_mapping_repo.get_by_assessment_id(db, assessment_id=assessment_id)
         final_output = mapping.final_output_json if mapping else None
+
+        if self._rows_have_ai_tools(rows):
+            all_tasks = await assessment_task_repo.list_for_assessment(db, assessment_id=assessment_id)
+            selected_tasks = [t for t in all_tasks if t.selected]
+            current_input_hash = compute_task_analysis_input_hash(final_output, selected_tasks)
+            stored_hash = assessment.task_analysis_input_hash
+            if stored_hash and stored_hash != current_input_hash:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Your tasks have changed. Re-run 3B analysis before generating new AI tools.",
+                )
+            if not (assessment.ai_toolkit_json or {}).get("tools"):
+                analyses_payload = analysis_dicts_from_rows(
+                    rows,
+                    task_title_for=self._task_title_for_row,
+                )
+                await self._persist_toolkit_snapshot(db, assessment, analyses_payload)
+                await db.commit()
+            logger.info(
+                "Returning already-generated AI tools for assessment %s (inputs unchanged)",
+                assessment_id,
+            )
+            return await self.get_analysis(db, user_id, assessment_id)
+
+        profile = await profile_repo.get_by_user_id(db, user_id)
 
         mentioned: list[str] = []
         for value in list(getattr(profile, "ai_tools", None) or []) + list(

@@ -82,7 +82,7 @@ def render_cover_pdf(
     report_version: str,
     experience_years: str,
     overall_score: int | None = None,
-    site_url: str = "www.careershift3b.com",
+    site_url: str = "https://careershift3b.com/",
 ) -> bytes:
     """Render the dark navy cover page to match the reference design."""
     buffer = BytesIO()
@@ -203,7 +203,7 @@ def render_cover_pdf(
     )
     c.setFillColor(GOLD)
     c.setFont("Helvetica-Bold", 7.5)
-    c.drawRightString(width - 42, footer_y, site_url or "www.careershift3b.com")
+    c.drawRightString(width - 42, footer_y, site_url or "https://careershift3b.com/")
 
     c.showPage()
     c.save()
