@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.models.payment import Payment
 from app.models.user import User
 
-CHECKOUT_PRICE_CENTS = 4900
+CHECKOUT_PRICE_CENTS = 900
 CHECKOUT_CURRENCY = "usd"
 
 
@@ -47,7 +47,7 @@ class StripePaymentService:
         return settings.effective_app_public_url.rstrip("/")
 
     def _checkout_line_item(self) -> dict:
-        """Use STRIPE_PRICE_ID when it matches $49 USD, otherwise enforce $49 USD on its product."""
+        """Use STRIPE_PRICE_ID when it matches $9 USD, otherwise enforce $9 USD on its product."""
         price = stripe.Price.retrieve(settings.STRIPE_PRICE_ID)
         unit_amount = _stripe_get(price, "unit_amount")
         currency = (_stripe_get(price, "currency") or "").lower()
